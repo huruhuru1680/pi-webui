@@ -24,10 +24,19 @@ npm run dev
 
 Open the Vite URL shown in the terminal, usually `http://localhost:5173`.
 
+To use providers that need a browser CORS proxy, start the local proxy in a second terminal:
+
+```bash
+npm run proxy
+```
+
+Then enable Settings → Proxy in the app and use `http://127.0.0.1:12000` as the proxy URL.
+
 ## Scripts
 
 ```bash
 npm run dev      # Start the Vite dev server
+npm run proxy    # Start the local provider-agnostic CORS proxy on 127.0.0.1:12000
 npm run build    # Typecheck and create a production build
 npm run preview  # Preview the production build
 npm run check    # Run Biome and TypeScript checks
@@ -65,6 +74,8 @@ pi-webui/
 ├── index.html
 ├── package-lock.json
 ├── package.json
+├── scripts/
+│   └── cors-proxy.mjs
 ├── src/
 │   ├── app.css
 │   ├── custom-messages.ts

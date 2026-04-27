@@ -2,7 +2,7 @@ import { icon } from "@mariozechner/mini-lit";
 import "@mariozechner/mini-lit/dist/ThemeToggle.js";
 import { Button } from "@mariozechner/mini-lit/dist/Button.js";
 import { Input } from "@mariozechner/mini-lit/dist/Input.js";
-import { Agent, type AgentMessage } from "@mariozechner/pi-agent-core";
+import { Agent, type AgentEvent, type AgentMessage } from "@mariozechner/pi-agent-core";
 import { getModel } from "@mariozechner/pi-ai";
 import {
 	type AgentState,
@@ -94,6 +94,13 @@ const shouldSaveSession = (messages: AgentMessage[]): boolean => {
 	return hasUserMsg && hasAssistantMsg;
 };
 
+const refreshAgentMessages = () => {
+	// pi-agent-core mutates the transcript array in place; Lit child components
+	// need a new array reference to notice completed messages.
+	agent.state.messages = [...agent.state.messages];
+	return agent.state.messages;
+};
+
 const saveSession = async () => {
 	if (!storage.sessions || !currentSessionId || !agent || !currentTitle) return;
 
@@ -170,25 +177,25 @@ Feel free to use these tools when needed to provide accurate and helpful respons
 		convertToLlm: customConvertToLlm,
 	});
 
-	agentUnsubscribe = agent.subscribe((event: any) => {
-		if (event.type === "state-update") {
-			const messages = event.state.messages;
+	agentUnsubscribe = agent.subscribe((event: AgentEvent) => {
+		if (event.type !== "message_end" && event.type !== "agent_end") return;
 
-			if (!currentTitle && shouldSaveSession(messages)) {
-				currentTitle = generateTitle(messages);
-			}
+		const messages = refreshAgentMessages();
 
-			if (!currentSessionId && shouldSaveSession(messages)) {
-				currentSessionId = crypto.randomUUID();
-				updateUrl(currentSessionId);
-			}
-
-			if (currentSessionId) {
-				saveSession();
-			}
-
-			renderApp();
+		if (!currentTitle && shouldSaveSession(messages)) {
+			currentTitle = generateTitle(messages);
 		}
+
+		if (!currentSessionId && shouldSaveSession(messages)) {
+			currentSessionId = crypto.randomUUID();
+			updateUrl(currentSessionId);
+		}
+
+		if (currentSessionId) {
+			saveSession();
+		}
+
+		renderApp();
 	});
 
 	await chatPanel.setAgent(agent, {

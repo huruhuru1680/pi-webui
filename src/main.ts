@@ -3,11 +3,19 @@ import "@mariozechner/mini-lit/dist/ThemeToggle.js";
 import { Button } from "@mariozechner/mini-lit/dist/Button.js";
 import { Input } from "@mariozechner/mini-lit/dist/Input.js";
 import { Agent, type AgentEvent, type AgentMessage } from "@mariozechner/pi-agent-core";
-import { getModel } from "@mariozechner/pi-ai";
+import {
+	type Api,
+	type Context,
+	getModel,
+	type Model,
+	type SimpleStreamOptions,
+	streamSimple,
+} from "@mariozechner/pi-ai";
 import {
 	type AgentState,
 	ApiKeyPromptDialog,
 	AppStorage,
+	applyProxyIfNeeded,
 	ChatPanel,
 	CustomProvidersStore,
 	createJavaScriptReplTool,
@@ -54,6 +62,37 @@ sessions.setBackend(backend);
 
 const storage = new AppStorage(settings, providerKeys, sessions, customProviders, backend);
 setAppStorage(storage);
+
+const ADDITIONAL_CORS_PROXY_PROVIDERS = new Set(["minimax", "minimax-cn"]);
+
+const shouldAlwaysUseCorsProxy = (provider: string) => ADDITIONAL_CORS_PROXY_PROVIDERS.has(provider.toLowerCase());
+
+const applyAdditionalCorsProxyIfNeeded = <T extends Api>(model: Model<T>, proxyUrl?: string): Model<T> => {
+	if (!proxyUrl || !model.baseUrl || !shouldAlwaysUseCorsProxy(model.provider)) {
+		return model;
+	}
+
+	return {
+		...model,
+		baseUrl: `${proxyUrl}/?url=${encodeURIComponent(model.baseUrl)}`,
+	};
+};
+
+const getConfiguredProxyUrl = async (): Promise<string | undefined> => {
+	const proxyEnabled = await settings.get<boolean>("proxy.enabled");
+	if (!proxyEnabled) return undefined;
+
+	return (await settings.get<string>("proxy.url")) || undefined;
+};
+
+const streamWithAppProxy = async (model: Model<any>, context: Context, options?: SimpleStreamOptions) => {
+	const proxyUrl = await getConfiguredProxyUrl();
+	const upstreamProxiedModel = applyProxyIfNeeded(model, options?.apiKey || "", proxyUrl);
+	const proxiedModel =
+		upstreamProxiedModel === model ? applyAdditionalCorsProxyIfNeeded(model, proxyUrl) : upstreamProxiedModel;
+
+	return streamSimple(proxiedModel, context, options);
+};
 
 let currentSessionId: string | undefined;
 let currentTitle = "";
@@ -183,6 +222,7 @@ Feel free to use these tools when needed to provide accurate and helpful respons
 			tools: [],
 		},
 		convertToLlm: customConvertToLlm,
+		streamFn: streamWithAppProxy,
 	});
 
 	agentUnsubscribe = agent.subscribe((event: AgentEvent) => {

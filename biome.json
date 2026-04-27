@@ -24,12 +24,6 @@
 		"lineWidth": 120
 	},
 	"files": {
-		"includes": [
-			"src/main.ts",
-			"src/custom-messages.ts",
-			"vite.config.ts",
-			"!**/node_modules/**/*",
-			"!!**/node_modules"
-		]
+		"includes": ["src/**/*.ts", "vite.config.ts", "scripts/backend.mjs", "!**/node_modules/**/*", "!!**/node_modules"]
 	}
 }

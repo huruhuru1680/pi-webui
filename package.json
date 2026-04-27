@@ -6,7 +6,8 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
-		"proxy": "node scripts/cors-proxy.mjs",
+		"backend": "node scripts/backend.mjs",
+		"proxy": "node scripts/backend.mjs",
 		"build": "tsc --noEmit && vite build",
 		"preview": "vite preview",
 		"check": "biome check --error-on-warnings . && tsc --noEmit",

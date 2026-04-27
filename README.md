@@ -19,24 +19,22 @@ There is no separate `example/` app in this repo anymore. The former example app
 
 ```bash
 npm install
-npm run dev
+npm run backend   # Terminal 1 — disk JSON storage + optional CORS proxy for providers
+npm run dev       # Terminal 2 — Vite UI (usually http://localhost:5173)
 ```
 
-Open the Vite URL shown in the terminal, usually `http://localhost:5173`.
+Persistence requires the **local backend** (`npm run backend`). Without it the app shows an error explaining how to start it.
 
-To use providers that need a browser CORS proxy, start the local proxy in a second terminal:
+If you enable **Settings → Proxy**, use **`http://127.0.0.1:12000`** — the same backend serves both persistence (`/api/storage`) and LLM forwarding (`/?url=`).
 
-```bash
-npm run proxy
-```
-
-Then enable Settings → Proxy in the app and use `http://127.0.0.1:12000` as the proxy URL.
+Optional: override the backend URL for the SPA with env **`VITE_BACKEND_ORIGIN`** (defaults to `http://127.0.0.1:12000`).
 
 ## Scripts
 
 ```bash
 npm run dev      # Start the Vite dev server
-npm run proxy    # Start the local provider-agnostic CORS proxy on 127.0.0.1:12000
+npm run backend  # Local Node backend: JSON on disk + CORS proxy (listens on 127.0.0.1:12000)
+npm run proxy    # Alias for `npm run backend` (same process)
 npm run build    # Typecheck and create a production build
 npm run preview  # Preview the production build
 npm run check    # Run Biome and TypeScript checks
@@ -55,7 +53,7 @@ The root app keeps the important behavior from the upstream `packages/web-ui` RE
 - Proxy settings through `ProxyTab`
 - API-key prompt flow through `ApiKeyPromptDialog`
 - Custom providers through `CustomProvidersStore`
-- IndexedDB-backed settings, API keys, providers, sessions, and session metadata
+- Disk-backed settings, API keys, and custom providers in `data/config.json` (via `npm run backend`); chat sessions as one JSON file per session in `data/session/`
 - Session history, URL session restore, new session flow, and editable generated session titles
 - Attachment-capable chat UI from `@mariozechner/pi-web-ui`
 - JavaScript REPL tool with access to attachments and artifacts
@@ -75,10 +73,11 @@ pi-webui/
 ├── package-lock.json
 ├── package.json
 ├── scripts/
-│   └── cors-proxy.mjs
+│   └── backend.mjs
 ├── src/
 │   ├── app.css
 │   ├── custom-messages.ts
+│   ├── disk-storage-backend.ts
 │   └── main.ts
 ├── tsconfig.json
 └── vite.config.ts
@@ -86,7 +85,11 @@ pi-webui/
 
 ## Storage And API Keys
 
-The app stores UI settings, custom providers, API keys, and sessions in browser storage through the storage APIs exported by `@mariozechner/pi-web-ui`. Provider API calls are made from the browser according to the selected provider and proxy settings.
+Settings (including proxy toggles), provider API keys, and custom providers are stored as JSON in **`data/config.json`**. Each chat session is **`data/session/<uuid>.json`** containing full session data plus lightweight metadata for the session list.
+
+The SPA talks to the local backend over HTTP (`DiskStorageBackend` in `src/disk-storage-backend.ts`). **`data/` is gitignored** — API keys are stored **in plaintext on disk** when saved through Settings.
+
+Provider HTTP requests still originate from the browser; only persistence goes through the backend when it is running.
 
 ## Where The UI Comes From
 
@@ -100,8 +103,8 @@ import {
 	ProxyTab,
 	SessionListDialog,
 	createJavaScriptReplTool,
-	IndexedDBStorageBackend,
 } from "@mariozechner/pi-web-ui";
+import { DiskStorageBackend } from "./disk-storage-backend";
 ```
 
 Artifacts and tools are also provided by `@mariozechner/pi-web-ui`; this repo only configures and enables them in `src/main.ts`.

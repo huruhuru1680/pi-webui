@@ -19,7 +19,6 @@ import {
 	ChatPanel,
 	CustomProvidersStore,
 	createJavaScriptReplTool,
-	IndexedDBStorageBackend,
 	ProviderKeysStore,
 	ProvidersModelsTab,
 	ProxyTab,
@@ -33,35 +32,20 @@ import { html, render } from "lit";
 import { Bell, History, Plus, Settings } from "lucide";
 import "./app.css";
 import { createSystemNotification, customConvertToLlm, registerCustomMessageRenderers } from "./custom-messages";
+import { DiskStorageBackend } from "./disk-storage-backend";
 
 registerCustomMessageRenderers();
+
+const BACKEND_ORIGIN = import.meta.env.VITE_BACKEND_ORIGIN ?? "http://127.0.0.1:12000";
 
 const settings = new SettingsStore();
 const providerKeys = new ProviderKeysStore();
 const sessions = new SessionsStore();
 const customProviders = new CustomProvidersStore();
 
-const configs = [
-	settings.getConfig(),
-	SessionsStore.getMetadataConfig(),
-	providerKeys.getConfig(),
-	customProviders.getConfig(),
-	sessions.getConfig(),
-];
+const backend = new DiskStorageBackend(BACKEND_ORIGIN);
 
-const backend = new IndexedDBStorageBackend({
-	dbName: "pi-web-ui",
-	version: 2,
-	stores: configs,
-});
-
-settings.setBackend(backend);
-providerKeys.setBackend(backend);
-customProviders.setBackend(backend);
-sessions.setBackend(backend);
-
-const storage = new AppStorage(settings, providerKeys, sessions, customProviders, backend);
-setAppStorage(storage);
+let storage!: AppStorage;
 
 const ADDITIONAL_CORS_PROXY_PROVIDERS = new Set(["minimax", "minimax-cn"]);
 
@@ -449,4 +433,39 @@ async function initApp() {
 	renderApp();
 }
 
-initApp();
+async function bootstrapStorage(): Promise<void> {
+	await backend.ensureHealthy();
+	settings.setBackend(backend);
+	providerKeys.setBackend(backend);
+	customProviders.setBackend(backend);
+	sessions.setBackend(backend);
+	storage = new AppStorage(settings, providerKeys, sessions, customProviders, backend);
+	setAppStorage(storage);
+}
+
+void (async () => {
+	try {
+		await bootstrapStorage();
+		await initApp();
+	} catch (err) {
+		console.error(err);
+		const app = document.getElementById("app");
+		const message =
+			err instanceof Error ? err.message : "Failed to connect to local storage backend. Run `npm run backend`.";
+		if (app) {
+			render(
+				html`<div class="w-full min-h-screen flex items-center justify-center bg-background text-foreground p-8">
+					<div class="max-w-lg space-y-4">
+						<h1 class="text-lg font-semibold">Storage backend unavailable</h1>
+						<p class="text-sm text-muted-foreground">${message}</p>
+						<p class="text-sm text-muted-foreground">
+							Start the local backend in another terminal:
+							<code class="block mt-2 rounded bg-secondary px-2 py-1 font-mono text-xs">npm run backend</code>
+						</p>
+					</div>
+				</div>`,
+				app,
+			);
+		}
+	}
+})();

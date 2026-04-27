@@ -69,6 +69,11 @@ const getConfiguredProxyUrl = async (): Promise<string | undefined> => {
 	return (await settings.get<string>("proxy.url")) || undefined;
 };
 
+const getLastUsedModel = async (): Promise<{ provider: string; modelId: string } | undefined> => {
+	const value = await settings.get<{ provider: string; modelId: string }>("lastUsedModel");
+	return value ?? undefined;
+};
+
 const streamWithAppProxy = async (model: Model<any>, context: Context, options?: SimpleStreamOptions) => {
 	const proxyUrl = await getConfiguredProxyUrl();
 	const upstreamProxiedModel = applyProxyIfNeeded(model, options?.apiKey || "", proxyUrl);
@@ -175,6 +180,13 @@ const saveSession = async () => {
 		};
 
 		await storage.sessions.save(sessionData, metadata);
+
+		if (state.model) {
+			await settings.set("lastUsedModel", {
+				provider: state.model.provider,
+				modelId: state.model.id,
+			});
+		}
 	} catch (err) {
 		console.error("Failed to save session:", err);
 	}
@@ -191,6 +203,20 @@ const createAgent = async (initialState?: Partial<AgentState>) => {
 		agentUnsubscribe();
 	}
 
+	let model = initialState?.model;
+	if (!model) {
+		const lastUsed = await getLastUsedModel();
+		if (lastUsed) {
+			try {
+				model = getModel(lastUsed.provider as any, lastUsed.modelId);
+			} catch {
+				model = getModel("anthropic", "claude-sonnet-4-5-20250929");
+			}
+		} else {
+			model = getModel("anthropic", "claude-sonnet-4-5-20250929");
+		}
+	}
+
 	agent = new Agent({
 		initialState: initialState || {
 			systemPrompt: `You are a helpful AI assistant with access to various tools.
@@ -200,7 +226,7 @@ Available tools:
 - Artifacts: Create interactive HTML, SVG, Markdown, and text artifacts
 
 Feel free to use these tools when needed to provide accurate and helpful responses.`,
-			model: getModel("anthropic", "claude-sonnet-4-5-20250929"),
+			model,
 			thinkingLevel: "off",
 			messages: [],
 			tools: [],

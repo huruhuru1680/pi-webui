@@ -101,6 +101,14 @@ const refreshAgentMessages = () => {
 	return agent.state.messages;
 };
 
+const renderAfterAgentSettles = () => {
+	window.setTimeout(() => {
+		refreshAgentMessages();
+		renderApp();
+		chatPanel.agentInterface?.requestUpdate();
+	}, 0);
+};
+
 const saveSession = async () => {
 	if (!storage.sessions || !currentSessionId || !agent || !currentTitle) return;
 
@@ -196,6 +204,9 @@ Feel free to use these tools when needed to provide accurate and helpful respons
 		}
 
 		renderApp();
+		if (event.type === "agent_end") {
+			renderAfterAgentSettles();
+		}
 	});
 
 	await chatPanel.setAgent(agent, {

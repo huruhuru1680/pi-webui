@@ -1,4 +1,7 @@
+import { icon } from "@mariozechner/mini-lit";
 import "@mariozechner/mini-lit/dist/ThemeToggle.js";
+import { Button } from "@mariozechner/mini-lit/dist/Button.js";
+import { Input } from "@mariozechner/mini-lit/dist/Input.js";
 import { Agent, type AgentMessage } from "@mariozechner/pi-agent-core";
 import { getModel } from "@mariozechner/pi-ai";
 import {
@@ -9,7 +12,6 @@ import {
 	CustomProvidersStore,
 	createJavaScriptReplTool,
 	IndexedDBStorageBackend,
-	// PersistentStorageDialog, // TODO: Fix - currently broken
 	ProviderKeysStore,
 	ProvidersModelsTab,
 	ProxyTab,
@@ -22,21 +24,15 @@ import {
 import { html, render } from "lit";
 import { Bell, History, Plus, Settings } from "lucide";
 import "./app.css";
-import { icon } from "@mariozechner/mini-lit";
-import { Button } from "@mariozechner/mini-lit/dist/Button.js";
-import { Input } from "@mariozechner/mini-lit/dist/Input.js";
-import { createSystemNotification, customConvertToLlm, registerCustomMessageRenderers } from "./custom-messages.js";
+import { createSystemNotification, customConvertToLlm, registerCustomMessageRenderers } from "./custom-messages";
 
-// Register custom message renderers
 registerCustomMessageRenderers();
 
-// Create stores
 const settings = new SettingsStore();
 const providerKeys = new ProviderKeysStore();
 const sessions = new SessionsStore();
 const customProviders = new CustomProvidersStore();
 
-// Gather configs
 const configs = [
 	settings.getConfig(),
 	SessionsStore.getMetadataConfig(),
@@ -45,20 +41,17 @@ const configs = [
 	sessions.getConfig(),
 ];
 
-// Create backend
 const backend = new IndexedDBStorageBackend({
-	dbName: "pi-web-ui-example",
-	version: 2, // Incremented for custom-providers store
+	dbName: "pi-web-ui",
+	version: 2,
 	stores: configs,
 });
 
-// Wire backend to stores
 settings.setBackend(backend);
 providerKeys.setBackend(backend);
 customProviders.setBackend(backend);
 sessions.setBackend(backend);
 
-// Create and set app storage
 const storage = new AppStorage(settings, providerKeys, sessions, customProviders, backend);
 setAppStorage(storage);
 
@@ -70,7 +63,7 @@ let chatPanel: ChatPanel;
 let agentUnsubscribe: (() => void) | undefined;
 
 const generateTitle = (messages: AgentMessage[]): string => {
-	const firstUserMsg = messages.find((m) => m.role === "user" || m.role === "user-with-attachments");
+	const firstUserMsg = messages.find((message) => message.role === "user" || message.role === "user-with-attachments");
 	if (!firstUserMsg || (firstUserMsg.role !== "user" && firstUserMsg.role !== "user-with-attachments")) return "";
 
 	let text = "";
@@ -79,8 +72,8 @@ const generateTitle = (messages: AgentMessage[]): string => {
 	if (typeof content === "string") {
 		text = content;
 	} else {
-		const textBlocks = content.filter((c: any) => c.type === "text");
-		text = textBlocks.map((c: any) => c.text || "").join(" ");
+		const textBlocks = content.filter((block: any) => block.type === "text");
+		text = textBlocks.map((block: any) => block.text || "").join(" ");
 	}
 
 	text = text.trim();
@@ -94,8 +87,10 @@ const generateTitle = (messages: AgentMessage[]): string => {
 };
 
 const shouldSaveSession = (messages: AgentMessage[]): boolean => {
-	const hasUserMsg = messages.some((m: any) => m.role === "user" || m.role === "user-with-attachments");
-	const hasAssistantMsg = messages.some((m: any) => m.role === "assistant");
+	const hasUserMsg = messages.some(
+		(message: any) => message.role === "user" || message.role === "user-with-attachments",
+	);
+	const hasAssistantMsg = messages.some((message: any) => message.role === "assistant");
 	return hasUserMsg && hasAssistantMsg;
 };
 
@@ -106,7 +101,6 @@ const saveSession = async () => {
 	if (!shouldSaveSession(state.messages)) return;
 
 	try {
-		// Create session data
 		const sessionData = {
 			id: currentSessionId,
 			title: currentTitle,
@@ -117,7 +111,6 @@ const saveSession = async () => {
 			lastModified: new Date().toISOString(),
 		};
 
-		// Create session metadata
 		const metadata = {
 			id: currentSessionId,
 			title: currentTitle,
@@ -174,7 +167,6 @@ Feel free to use these tools when needed to provide accurate and helpful respons
 			messages: [],
 			tools: [],
 		},
-		// Custom transformer: convert custom messages to LLM-compatible format
 		convertToLlm: customConvertToLlm,
 	});
 
@@ -182,18 +174,15 @@ Feel free to use these tools when needed to provide accurate and helpful respons
 		if (event.type === "state-update") {
 			const messages = event.state.messages;
 
-			// Generate title after first successful response
 			if (!currentTitle && shouldSaveSession(messages)) {
 				currentTitle = generateTitle(messages);
 			}
 
-			// Create session ID on first successful save
 			if (!currentSessionId && shouldSaveSession(messages)) {
 				currentSessionId = crypto.randomUUID();
 				updateUrl(currentSessionId);
 			}
 
-			// Auto-save
 			if (currentSessionId) {
 				saveSession();
 			}
@@ -207,7 +196,6 @@ Feel free to use these tools when needed to provide accurate and helpful respons
 			return await ApiKeyPromptDialog.prompt(provider);
 		},
 		toolsFactory: (_agent, _agentInterface, _artifactsPanel, runtimeProvidersFactory) => {
-			// Create javascript_repl tool with access to attachments + artifacts
 			const replTool = createJavaScriptReplTool();
 			replTool.runtimeProvidersFactory = runtimeProvidersFactory;
 			return [replTool];
@@ -246,18 +234,14 @@ const newSession = () => {
 	window.location.href = url.toString();
 };
 
-// ============================================================================
-// RENDER
-// ============================================================================
 const renderApp = () => {
 	const app = document.getElementById("app");
 	if (!app) return;
 
 	const appHtml = html`
 		<div class="w-full h-screen flex flex-col bg-background text-foreground overflow-hidden">
-			<!-- Header -->
 			<div class="flex items-center justify-between border-b border-border shrink-0">
-				<div class="flex items-center gap-2 px-4 py-">
+				<div class="flex items-center gap-2 px-4 py-2">
 					${Button({
 						variant: "ghost",
 						size: "sm",
@@ -268,7 +252,6 @@ const renderApp = () => {
 									await loadSession(sessionId);
 								},
 								(deletedSessionId) => {
-									// Only reload if the current session was deleted
 									if (deletedSessionId === currentSessionId) {
 										newSession();
 									}
@@ -289,53 +272,58 @@ const renderApp = () => {
 						currentTitle
 							? isEditingTitle
 								? html`<div class="flex items-center gap-2">
-									${Input({
-										type: "text",
-										value: currentTitle,
-										className: "text-sm w-64",
-										onChange: async (e: Event) => {
-											const newTitle = (e.target as HTMLInputElement).value.trim();
-											if (newTitle && newTitle !== currentTitle && storage.sessions && currentSessionId) {
-												await storage.sessions.updateTitle(currentSessionId, newTitle);
-												currentTitle = newTitle;
-											}
-											isEditingTitle = false;
-											renderApp();
-										},
-										onKeyDown: async (e: KeyboardEvent) => {
-											if (e.key === "Enter") {
-												const newTitle = (e.target as HTMLInputElement).value.trim();
+										${Input({
+											type: "text",
+											value: currentTitle,
+											className: "text-sm w-64",
+											onChange: async (event: Event) => {
+												const newTitle = (event.target as HTMLInputElement).value.trim();
 												if (newTitle && newTitle !== currentTitle && storage.sessions && currentSessionId) {
 													await storage.sessions.updateTitle(currentSessionId, newTitle);
 													currentTitle = newTitle;
 												}
 												isEditingTitle = false;
 												renderApp();
-											} else if (e.key === "Escape") {
-												isEditingTitle = false;
-												renderApp();
-											}
-										},
-									})}
-								</div>`
+											},
+											onKeyDown: async (event: KeyboardEvent) => {
+												if (event.key === "Enter") {
+													const newTitle = (event.target as HTMLInputElement).value.trim();
+													if (
+														newTitle &&
+														newTitle !== currentTitle &&
+														storage.sessions &&
+														currentSessionId
+													) {
+														await storage.sessions.updateTitle(currentSessionId, newTitle);
+														currentTitle = newTitle;
+													}
+													isEditingTitle = false;
+													renderApp();
+												} else if (event.key === "Escape") {
+													isEditingTitle = false;
+													renderApp();
+												}
+											},
+										})}
+									</div>`
 								: html`<button
-									class="px-2 py-1 text-sm text-foreground hover:bg-secondary rounded transition-colors"
-									@click=${() => {
-										isEditingTitle = true;
-										renderApp();
-										requestAnimationFrame(() => {
-											const input = app?.querySelector('input[type="text"]') as HTMLInputElement;
-											if (input) {
-												input.focus();
-												input.select();
-											}
-										});
-									}}
-									title="Click to edit title"
-								>
-									${currentTitle}
-								</button>`
-							: html`<span class="text-base font-semibold text-foreground">Pi Web UI Example</span>`
+										class="px-2 py-1 text-sm text-foreground hover:bg-secondary rounded transition-colors"
+										@click=${() => {
+											isEditingTitle = true;
+											renderApp();
+											requestAnimationFrame(() => {
+												const input = app?.querySelector('input[type="text"]') as HTMLInputElement;
+												if (input) {
+													input.focus();
+													input.select();
+												}
+											});
+										}}
+										title="Click to edit title"
+									>
+										${currentTitle}
+									</button>`
+							: html`<span class="text-base font-semibold text-foreground">Pi Web UI</span>`
 					}
 				</div>
 				<div class="flex items-center gap-1 px-2">
@@ -344,7 +332,6 @@ const renderApp = () => {
 						size: "sm",
 						children: icon(Bell, "sm"),
 						onClick: () => {
-							// Demo: Inject custom message (will appear on next agent run)
 							if (agent) {
 								agent.steer(
 									createSystemNotification(
@@ -366,7 +353,6 @@ const renderApp = () => {
 				</div>
 			</div>
 
-			<!-- Chat Panel -->
 			${chatPanel}
 		</div>
 	`;
@@ -374,14 +360,10 @@ const renderApp = () => {
 	render(appHtml, app);
 };
 
-// ============================================================================
-// INIT
-// ============================================================================
 async function initApp() {
 	const app = document.getElementById("app");
 	if (!app) throw new Error("App container not found");
 
-	// Show loading
 	render(
 		html`
 			<div class="w-full h-screen flex items-center justify-center bg-background text-foreground">
@@ -391,23 +373,14 @@ async function initApp() {
 		app,
 	);
 
-	// TODO: Fix PersistentStorageDialog - currently broken
-	// Request persistent storage
-	// if (storage.sessions) {
-	// 	await PersistentStorageDialog.request();
-	// }
-
-	// Create ChatPanel
 	chatPanel = new ChatPanel();
 
-	// Check for session in URL
 	const urlParams = new URLSearchParams(window.location.search);
 	const sessionIdFromUrl = urlParams.get("session");
 
 	if (sessionIdFromUrl) {
 		const loaded = await loadSession(sessionIdFromUrl);
 		if (!loaded) {
-			// Session doesn't exist, redirect to new session
 			newSession();
 			return;
 		}

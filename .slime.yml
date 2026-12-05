@@ -1,0 +1,16 @@
+reviews:
+  code: true
+  ui: true
+provider:
+  ui: codex
+app:
+  setup:
+    - npm ci
+  start: sh -c "npm run backend & exec npm run dev -- --host 0.0.0.0 --port 5173"
+  ready:
+    url: http://localhost:5173/
+ui:
+  routes: ["/"]
+  viewports: [390x844, 1440x900]
+  themes: [light, dark]
+  crawl: 0

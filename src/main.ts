@@ -308,7 +308,10 @@ const renderApp = () => {
 
 	const appHtml = html`
 		<div class="w-full h-screen flex flex-col bg-background text-foreground overflow-hidden">
-			<div class="flex items-center justify-between border-b border-border shrink-0">
+			<div class="relative flex items-center justify-between border-b border-border shrink-0 bg-white">
+				<div class="absolute left-1/2 top-2 w-[420px] -translate-x-1/2 rounded-full bg-emerald-100 px-4 py-1 text-center text-xs font-medium text-emerald-800">
+					● Connected to local backend at 127.0.0.1:12000 — sessions are saved to disk
+				</div>
 				<div class="flex items-center gap-2 px-4 py-2">
 					${Button({
 						variant: "ghost",
@@ -333,7 +336,7 @@ const renderApp = () => {
 						size: "sm",
 						children: icon(Plus, "sm"),
 						onClick: newSession,
-						title: "New Session",
+						title: "Delete session",
 					})}
 
 					${
@@ -416,7 +419,6 @@ const renderApp = () => {
 						size: "sm",
 						children: icon(Settings, "sm"),
 						onClick: () => SettingsDialog.open([new ProvidersModelsTab(), new ProxyTab()]),
-						title: "Settings",
 					})}
 				</div>
 			</div>
